@@ -621,7 +621,7 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
       </div>
     </div>
     <button class="btn" style="width:100%" onclick="actualizarSolapaLl()">Actualizar</button>
-    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP</p>
+    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP US$</p>
   </div>
 
   <!-- SAP: lo aplicado en cada lote según SAP -->
@@ -648,7 +648,7 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
       <p class="cfgdato" id="cfgUsuario"></p>
       <p class="cfgdato" id="cfgOffline"></p>
       <button class="btn" id="btnInstalar" style="width:100%" hidden onclick="instalarApp()">Instalar app</button>
-      <p class="cfgdato">Versión 02/12 SAP</p>
+      <p class="cfgdato">Versión 02/12 SAP US$</p>
       <button class="btn-link" onclick="abrirSetup()">Cambiar nombre o clave</button>
     </section>
   </div>
@@ -2863,7 +2863,9 @@ let sapD = { aplicaciones: [], actualizado: null, costos: true }, sapFecha = 0;
 let sapSel = lee('mc_sap', { campo: '', lote: '' });
 const mismoCampo = (a, b) => normTxt(a).trim() === normTxt(b).trim();
 const uSap = u => { const t = String(u || '').trim(); return /^l$/i.test(t) ? 'L' : /^(kg|g)$/i.test(t) ? t.toLowerCase() : t; };
-const costoApp = a => Number(a.costo) || 0;
+const costoApp = a => Number(a.costoUsd) || 0;
+const fmtUsd = n => 'US$\u00a0' + (Math.abs(n) < 100 ? fmt1(n) : fmt0(n));
+const usdProd = p => p.costoUsd == null ? '-' : fmtUsd(p.costoUsd);
 async function refrescarSap(manual) {
   if (!equipo || !apiLista() || !navigator.onLine) { if (manual) toast('Sin señal. Muestro lo último guardado.', true); return; }
   try {
@@ -2936,19 +2938,19 @@ function pintarSap() {
   const delCampo = apps.filter(a => a.campo === sapSel.campo);
   if (sapSel.lote) pintarSapLote(delCampo.filter(a => String(a.lote) === sapSel.lote));
   else pintarSapCampo(delCampo, lotes);
-  $('sapNota').textContent = 'Datos de SAP' + (sapD.actualizado ? ' al ' + sapD.actualizado : '') + ', campaña 2026-2027. La dosis por ha usa las has del lote; si una aplicación fue parcial, corregí las has en la hoja SAP_Has.';
+  $('sapNota').textContent = 'Datos de SAP' + (sapD.actualizado ? ' al ' + sapD.actualizado : '') + ', campaña 2026-2027. Costos en dólares: cada aplicación se pasa con el dólar oficial (venta) de su fecha. La dosis por ha usa las has del lote; si una aplicación fue parcial, corregí las has en la hoja SAP_Has.';
 }
 function pintarSapCampo(apps, lotes) {
   const costo = apps.reduce((s, a) => s + costoApp(a), 0), hasC = lotes.reduce((s, l) => s + hasDeLote(l), 0);
   const conApp = lotes.filter(l => apps.some(a => String(a.lote) === l)).length;
   $('sapTot').innerHTML = '<div><b>' + new Set(apps.map(a => a.nro)).size + '</b>aplicaciones</div><div><b>' + conApp + ' de ' + lotes.length + '</b>lotes con aplicaciones</div>' +
-    (sapD.costos ? '<div><b>' + fmtPesos(costo) + '</b>costo total</div><div><b>' + (hasC ? fmtPesos(costo / hasC) : '-') + '</b>por ha del campo</div>' : '');
+    (sapD.costos ? '<div><b>' + fmtUsd(costo) + '</b>costo total</div><div><b>' + (hasC ? fmtUsd(costo / hasC) : '-') + '</b>por ha del campo</div>' : '');
   const porLote = agruparPor(apps, a => String(a.lote));
   $('sapLista').innerHTML = '<section class="card"><h2>Lotes</h2>' + lotes.map(l => {
     const x = porLote[l] || [], ult = x.map(a => a.fecha).sort().pop(), c = x.reduce((s, a) => s + costoApp(a), 0), h = hasDeLote(l);
     return '<button class="sap-lote" data-l="' + esc(l) + '" onclick="setSapLote(this.dataset.l);window.scrollTo(0,0)"><b>' + esc(l) + '</b><span>' +
       (x.length ? contar(x.length, 'aplicación', 'aplicaciones') + ' · última ' + fechaDM(ult) : 'Sin aplicaciones') + '</span><span class="q">' +
-      (sapD.costos && x.length ? (h ? fmtPesos(c / h) + '/ha' : fmtPesos(c)) : '') + '</span></button>';
+      (sapD.costos && x.length ? (h ? fmtUsd(c / h) + '/ha' : fmtUsd(c)) : '') + '</span></button>';
   }).join('') + '</section>';
 }
 function lineaProdSap(nombre, derecha, abajo, costo) {
@@ -2959,27 +2961,28 @@ function pintarSapLote(lista) {
   const apps = lista.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nro.localeCompare(a.nro));
   const costo = apps.reduce((s, a) => s + costoApp(a), 0);
   $('sapTot').innerHTML = '<div><b>' + apps.length + '</b>' + (apps.length === 1 ? 'aplicación' : 'aplicaciones') + '</div><div><b>' + (hL ? fmt1(hL) : '-') + '</b>ha del lote</div>' +
-    (sapD.costos ? '<div><b>' + fmtPesos(costo) + '</b>costo total</div><div><b>' + (hL ? fmtPesos(costo / hL) : '-') + '</b>por ha</div>' : '');
+    (sapD.costos ? '<div><b>' + fmtUsd(costo) + '</b>costo total</div><div><b>' + (hL ? fmtUsd(costo / hL) : '-') + '</b>por ha</div>' : '');
   if (!apps.length) { $('sapLista').innerHTML = '<p class="vacio">No hay aplicaciones de SAP en ' + esc(lote) + ' esta campaña.</p>'; return; }
   const tarjetas = apps.map((a, i) => {
     const has = Number(a.has) || 0;
     const prods = a.productos.map(p => {
       const u = uSap(p.unidad);
       return lineaProdSap(p.producto, has ? fmt2(p.cantidad / has) + ' ' + u + '/ha' : fmt1(p.cantidad) + ' ' + u,
-        (p.tipo ? p.tipo + ' · ' : '') + fmt1(p.cantidad) + ' ' + u + ' en total', sapD.costos && p.costo != null ? fmtPesos(p.costo) : '');
+        (p.tipo ? p.tipo + ' · ' : '') + fmt1(p.cantidad) + ' ' + u + ' en total', sapD.costos ? usdProd(p) : '');
     }).join('');
     return '<details class="res-grupo res-lote"' + (i === 0 ? ' open' : '') + '><summary>' + esc(fechaCorta(a.fecha)) + ' <span>' + esc(a.cultivo) + ' · ' +
-      contar(a.productos.length, 'producto', 'productos') + (sapD.costos ? ' · ' + fmtPesos(costoApp(a)) : '') + '</span></summary><div class="dentro">' +
+      contar(a.productos.length, 'producto', 'productos') + (sapD.costos ? ' · ' + fmtUsd(costoApp(a)) : '') + '</span></summary><div class="dentro">' +
       '<div class="sap-info">N° ' + esc(a.nro) + ' · ' + (has ? fmt1(has) + ' ha ' + (a.hasParcial ? 'aplicadas' : 'del lote') : 'sin has cargadas') +
-      (sapD.costos && has ? ' · ' + fmtPesos(costoApp(a) / has) + '/ha' : '') + '</div>' + prods + '</div></details>';
+      (sapD.costos && has ? ' · ' + fmtUsd(costoApp(a) / has) + '/ha' : '') +
+      (sapD.costos && a.dolar ? ' · dólar $\u00a0' + fmt0(a.dolar) : '') + (sapD.costos && a.sinDolar ? ' · falta el dólar de esta fecha' : '') + '</div>' + prods + '</div></details>';
   }).join('');
   const tot = {};
   apps.forEach(a => a.productos.forEach(p => {
     const k = p.producto + '|' + p.unidad, t = tot[k] = tot[k] || { producto: p.producto, unidad: uSap(p.unidad), cant: 0, costo: 0, n: 0 };
-    t.cant += Number(p.cantidad) || 0; t.costo += Number(p.costo) || 0; t.n++;
+    t.cant += Number(p.cantidad) || 0; t.costo += Number(p.costoUsd) || 0; t.n++;
   }));
   const resumenP = Object.values(tot).sort((a, b) => b.costo - a.costo || ordenNatural(a.producto, b.producto)).map(t =>
-    lineaProdSap(t.producto, hL ? fmt2(t.cant / hL) + ' ' + t.unidad + '/ha' : '', contar(t.n, 'vez', 'veces') + ' · ' + fmt1(t.cant) + ' ' + t.unidad + ' en total', sapD.costos ? fmtPesos(t.costo) : '')).join('');
+    lineaProdSap(t.producto, hL ? fmt2(t.cant / hL) + ' ' + t.unidad + '/ha' : '', contar(t.n, 'vez', 'veces') + ' · ' + fmt1(t.cant) + ' ' + t.unidad + ' en total', sapD.costos ? fmtUsd(t.costo) : '')).join('');
   $('sapLista').innerHTML = '<h2>Aplicaciones en ' + esc(lote) + '</h2>' + tarjetas +
     '<details class="res-grupo"><summary>Total por producto <span>en la campaña</span></summary><div class="dentro">' + resumenP + '</div></details>';
 }
