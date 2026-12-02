@@ -103,9 +103,9 @@ button{font-family:var(--body);cursor:pointer}
 .fila a{display:inline-block;margin-top:4px;color:var(--field);font-weight:600}
 .vacio{margin:6px 2px;color:var(--mute)}
 
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:2px solid var(--ink);
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:#fff;border-top:2px solid var(--ink);
   padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{min-height:68px;padding:0 2px;border:0;border-right:2px solid var(--ink);background:#fff;color:var(--ink);font:700 15px var(--head)}
+.tabs button{min-height:68px;padding:0 1px;border:0;border-right:2px solid var(--ink);background:#fff;color:var(--ink);font:700 clamp(10.5px,3.1vw,15px) var(--head);letter-spacing:-.2px;white-space:nowrap;overflow:hidden}
 .tabs button:last-child{border-right:0}
 .olote{display:grid;grid-template-columns:44px 1fr 110px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .olote input[type=checkbox]{width:30px;height:30px;min-height:0;margin:0 auto}
@@ -226,6 +226,21 @@ body.sec-ot .btn-main:active{background:var(--ot-d)}
 .etq{display:inline-block;margin-top:6px;padding:2px 10px;border:2px solid var(--ink);border-radius:999px;font-weight:700;font-size:15px;background:#fff;color:var(--ink)}
 .etq.pendiente{background:var(--sun)}
 .etq.realizada{background:var(--ink);color:#fff}
+/* SAP: insumos aplicados por lote */
+body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
+.sap-lote{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:center;width:100%;min-height:54px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink);text-align:left;font-size:16px}
+.sap-lote:last-child{border-bottom:0}
+.sap-lote:active{background:var(--tint)}
+.sap-lote b{font:700 21px var(--head)}
+.sap-lote span{color:var(--mute)}
+.sap-lote .q{color:var(--field-d);font-weight:700;text-align:right}
+.sap-prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.sap-prod b{font-weight:700}
+.sap-prod .q{text-align:right;font-weight:700;color:var(--field-d);white-space:nowrap}
+.sap-prod .d{color:var(--mute);font-size:15px}
+.sap-prod .d.q{font-weight:600;color:var(--mute)}
+#sapTot b{font-size:22px;white-space:nowrap}
+.sap-info{margin-bottom:4px;color:var(--mute);font-size:15px}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -606,7 +621,22 @@ body.sec-ot .btn-main:active{background:var(--ot-d)}
       </div>
     </div>
     <button class="btn" style="width:100%" onclick="actualizarSolapaLl()">Actualizar</button>
-    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 05/11 J</p>
+    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP</p>
+  </div>
+
+  <!-- SAP: lo aplicado en cada lote según SAP -->
+  <div id="tab-sap" class="tab" hidden>
+    <section class="card">
+      <div class="seg chico" id="sapCampos"></div>
+      <label for="sapLote">Lote</label>
+      <select id="sapLote" onchange="setSapLote(this.value)"></select>
+      <button class="btn" style="width:100%;margin-top:12px" onclick="sapGps()">Usar mi ubicación</button>
+      <div class="lotebadge" id="sapUbic" hidden></div>
+    </section>
+    <div id="sapTot" class="res-tot"></div>
+    <div id="sapLista"></div>
+    <p class="cli-nota" id="sapNota"></p>
+    <button class="btn" style="width:100%" onclick="refrescarSap(true)">Actualizar datos de SAP</button>
   </div>
 
   <!-- REGISTROS -->
@@ -618,7 +648,7 @@ body.sec-ot .btn-main:active{background:var(--ot-d)}
       <p class="cfgdato" id="cfgUsuario"></p>
       <p class="cfgdato" id="cfgOffline"></p>
       <button class="btn" id="btnInstalar" style="width:100%" hidden onclick="instalarApp()">Instalar app</button>
-      <p class="cfgdato">Versión 05/11 J</p>
+      <p class="cfgdato">Versión 02/12 SAP</p>
       <button class="btn-link" onclick="abrirSetup()">Cambiar nombre o clave</button>
     </section>
   </div>
@@ -628,6 +658,7 @@ body.sec-ot .btn-main:active{background:var(--ot-d)}
   <button id="t-mon" class="on" onclick="tab('mon')">Monitoreo</button>
   <button id="t-cont" onclick="tab('cont')">Conteo</button>
   <button id="t-ord" onclick="tab('ord')">Orden</button>
+  <button id="t-sap" onclick="tab('sap')">SAP</button>
   <button id="t-llu" onclick="tab('llu')">Lluvias</button>
   <button id="t-res" onclick="tab('res')">Resumen</button>
 </nav>
@@ -777,7 +808,7 @@ function programarBorrador() {
   borradorT = setTimeout(guardarBorrador, 300);
 }
 function leerBorrador() {
-  const tabAct = ['mon', 'cont', 'ord', 'llu', 'res', 'reg'].find(k => !$('tab-' + k).hidden);
+  const tabAct = ['mon', 'cont', 'ord', 'sap', 'llu', 'res', 'reg'].find(k => !$('tab-' + k).hidden);
   return { tab: tabAct, tipo: m.tipo, ev: m.ev, af: m.af, sev: m.sev, foto: m.foto,
     metodo: m.metodo, metros: m.metros, cats: m.cats, golpes: m.golpes, lecturas: m.lecturas, incTocado: m.incTocado,
     problema: $('problema').value, otro: $('otro').value, estadio: $('estadio').value, obsMon: $('obsMon').value,
@@ -1347,7 +1378,7 @@ async function refrescarDetalle(manual) {
   }
 }
 const sumar = (filas, f) => filas.reduce((a, r) => a + (hayNumero(r[f]) ? Number(r[f]) : 0), 0);
-const fmtPesos = n => '$ ' + fmt0(n);
+const fmtPesos = n => '$\u00a0' + fmt0(n);
 const contarOrdenes = filas => contar(new Set(filas.map(r => r.nro)).size, 'orden', 'órdenes');
 const conCosto = t => detalle.costos ? ' · ' + fmtPesos(t) : '';
 const costoDe = filas => sumar(filas, 'costoLabor') + sumar(filas, 'costoProd');
@@ -2827,27 +2858,155 @@ const guardarEstacion = unaVez(async () => {
   }
 });
 
+/* ---------- SAP: insumos aplicados por lote (hoja SAP_Aplicaciones) ---------- */
+let sapD = { aplicaciones: [], actualizado: null, costos: true }, sapFecha = 0;
+let sapSel = lee('mc_sap', { campo: '', lote: '' });
+const mismoCampo = (a, b) => normTxt(a).trim() === normTxt(b).trim();
+const uSap = u => { const t = String(u || '').trim(); return /^l$/i.test(t) ? 'L' : /^(kg|g)$/i.test(t) ? t.toLowerCase() : t; };
+const costoApp = a => Number(a.costo) || 0;
+async function refrescarSap(manual) {
+  if (!equipo || !apiLista() || !navigator.onLine) { if (manual) toast('Sin señal. Muestro lo último guardado.', true); return; }
+  try {
+    const d = await api('sap', { claveOrdenes: lee(LS.clave, '') }, 90000);
+    if (d) { sapD = d; sapFecha = Date.now(); dbSet('sap', { d: d, t: sapFecha }).catch(() => {}); }
+    if (!$('tab-sap').hidden) pintarSap();
+    if (manual) toast('Datos de SAP actualizados');
+  } catch (e) {
+    if (!claveRechazada(e) && manual) toast(/desconocido/i.test(e.message) ? 'Falta publicar la versión nueva del Apps Script' : 'No se pudo actualizar SAP: ' + e.message, true);
+  }
+}
+async function entrarSap() {
+  if (!(sapD.aplicaciones || []).length) {
+    try { const g = await dbGet('sap'); if (g) { sapD = g.d; sapFecha = g.t; } } catch (e) { /* sin guardado */ }
+  }
+  if (!sapSel.lote && pos) sapDesdePos(false);
+  pintarSap();
+  if (Date.now() - sapFecha > 600000) refrescarSap();
+}
+function camposSap() { return [...new Set((sapD.aplicaciones || []).map(a => a.campo))].sort(ordenNatural); }
+/** Lotes con aplicaciones en SAP más los de la hoja Lotes de ese campo, así se ven también los que no tienen nada. */
+function lotesSap(campo) {
+  const s = new Set((sapD.aplicaciones || []).filter(a => a.campo === campo).map(a => String(a.lote)));
+  (datos.lotes || []).filter(l => mismoCampo(l.campo, campo)).forEach(l => s.add(String(l.lote).toUpperCase()));
+  return [...s].sort(ordenNatural);
+}
+function hasDeLote(lote) {
+  const l = (datos.lotes || []).find(x => String(x.lote).toUpperCase() === lote);
+  return l ? Number(l.has) || 0 : 0;
+}
+function guardarSapSel() { escribe('mc_sap', sapSel); }
+function setSapCampo(c) { sapSel.campo = c; sapSel.lote = ''; guardarSapSel(); $('sapUbic').hidden = true; pintarSap(); }
+function setSapLote(v) { sapSel.lote = v; guardarSapSel(); pintarSap(); }
+function sapGps() {
+  if (!navigator.geolocation) return toast('Este celular no tiene GPS', true);
+  const b = $('sapUbic');
+  b.hidden = false; b.className = 'lotebadge'; b.textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(p => {
+    pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+    sapDesdePos(true);
+  }, () => { b.className = 'lotebadge fuera'; b.textContent = 'No se pudo tomar la ubicación. Elegí el lote de la lista.'; },
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+}
+function sapDesdePos(avisar) {
+  if (!pos) return;
+  const g = loteEn(pos.lat, pos.lng), b = $('sapUbic');
+  if (!g) {
+    if (avisar) { b.hidden = false; b.className = 'lotebadge fuera'; b.textContent = 'Estás fuera de los lotes. Elegí el lote de la lista.'; }
+    return;
+  }
+  sapSel = { campo: camposSap().find(c => mismoCampo(c, g.campo)) || sapSel.campo, lote: String(g.lote).toUpperCase() };
+  guardarSapSel();
+  b.hidden = false; b.className = 'lotebadge'; b.textContent = 'Estás en el lote ' + g.lote + ' de ' + g.campo;
+  pintarSap();
+}
+function pintarSap() {
+  const apps = sapD.aplicaciones || [], campos = camposSap();
+  if (!apps.length) {
+    ['sapCampos', 'sapLote', 'sapTot'].forEach(id => { $(id).innerHTML = ''; });
+    $('sapLista').innerHTML = '<p class="vacio">' + (navigator.onLine ? 'Todavía no hay datos de SAP. Tocá Actualizar datos de SAP.' : 'Sin datos guardados. Abrí SAP una vez con señal.') + '</p>';
+    $('sapNota').textContent = '';
+    return;
+  }
+  if (!campos.includes(sapSel.campo)) sapSel.campo = campos.find(c => mismoCampo(c, ctx.campo || '')) || campos[0];
+  $('sapCampos').innerHTML = campos.map(c => '<button data-v="' + esc(c) + '" class="' + (c === sapSel.campo ? 'on' : '') + '" onclick="setSapCampo(this.dataset.v)">' + esc(c) + '</button>').join('');
+  const lotes = lotesSap(sapSel.campo);
+  if (sapSel.lote && !lotes.includes(sapSel.lote)) sapSel.lote = '';
+  $('sapLote').innerHTML = '<option value="">Todos los lotes</option>' + lotes.map(l => '<option>' + esc(l) + '</option>').join('');
+  $('sapLote').value = sapSel.lote;
+  const delCampo = apps.filter(a => a.campo === sapSel.campo);
+  if (sapSel.lote) pintarSapLote(delCampo.filter(a => String(a.lote) === sapSel.lote));
+  else pintarSapCampo(delCampo, lotes);
+  $('sapNota').textContent = 'Datos de SAP' + (sapD.actualizado ? ' al ' + sapD.actualizado : '') + ', campaña 2026-2027. La dosis por ha usa las has del lote; si una aplicación fue parcial, corregí las has en la hoja SAP_Has.';
+}
+function pintarSapCampo(apps, lotes) {
+  const costo = apps.reduce((s, a) => s + costoApp(a), 0), hasC = lotes.reduce((s, l) => s + hasDeLote(l), 0);
+  const conApp = lotes.filter(l => apps.some(a => String(a.lote) === l)).length;
+  $('sapTot').innerHTML = '<div><b>' + new Set(apps.map(a => a.nro)).size + '</b>aplicaciones</div><div><b>' + conApp + ' de ' + lotes.length + '</b>lotes con aplicaciones</div>' +
+    (sapD.costos ? '<div><b>' + fmtPesos(costo) + '</b>costo total</div><div><b>' + (hasC ? fmtPesos(costo / hasC) : '-') + '</b>por ha del campo</div>' : '');
+  const porLote = agruparPor(apps, a => String(a.lote));
+  $('sapLista').innerHTML = '<section class="card"><h2>Lotes</h2>' + lotes.map(l => {
+    const x = porLote[l] || [], ult = x.map(a => a.fecha).sort().pop(), c = x.reduce((s, a) => s + costoApp(a), 0), h = hasDeLote(l);
+    return '<button class="sap-lote" data-l="' + esc(l) + '" onclick="setSapLote(this.dataset.l);window.scrollTo(0,0)"><b>' + esc(l) + '</b><span>' +
+      (x.length ? contar(x.length, 'aplicación', 'aplicaciones') + ' · última ' + fechaDM(ult) : 'Sin aplicaciones') + '</span><span class="q">' +
+      (sapD.costos && x.length ? (h ? fmtPesos(c / h) + '/ha' : fmtPesos(c)) : '') + '</span></button>';
+  }).join('') + '</section>';
+}
+function lineaProdSap(nombre, derecha, abajo, costo) {
+  return '<div class="sap-prod"><b>' + esc(nombre) + '</b><span class="q">' + esc(derecha) + '</span><span class="d">' + esc(abajo) + '</span><span class="d q">' + esc(costo) + '</span></div>';
+}
+function pintarSapLote(lista) {
+  const lote = sapSel.lote, hL = hasDeLote(lote);
+  const apps = lista.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nro.localeCompare(a.nro));
+  const costo = apps.reduce((s, a) => s + costoApp(a), 0);
+  $('sapTot').innerHTML = '<div><b>' + apps.length + '</b>' + (apps.length === 1 ? 'aplicación' : 'aplicaciones') + '</div><div><b>' + (hL ? fmt1(hL) : '-') + '</b>ha del lote</div>' +
+    (sapD.costos ? '<div><b>' + fmtPesos(costo) + '</b>costo total</div><div><b>' + (hL ? fmtPesos(costo / hL) : '-') + '</b>por ha</div>' : '');
+  if (!apps.length) { $('sapLista').innerHTML = '<p class="vacio">No hay aplicaciones de SAP en ' + esc(lote) + ' esta campaña.</p>'; return; }
+  const tarjetas = apps.map((a, i) => {
+    const has = Number(a.has) || 0;
+    const prods = a.productos.map(p => {
+      const u = uSap(p.unidad);
+      return lineaProdSap(p.producto, has ? fmt2(p.cantidad / has) + ' ' + u + '/ha' : fmt1(p.cantidad) + ' ' + u,
+        (p.tipo ? p.tipo + ' · ' : '') + fmt1(p.cantidad) + ' ' + u + ' en total', sapD.costos && p.costo != null ? fmtPesos(p.costo) : '');
+    }).join('');
+    return '<details class="res-grupo res-lote"' + (i === 0 ? ' open' : '') + '><summary>' + esc(fechaCorta(a.fecha)) + ' <span>' + esc(a.cultivo) + ' · ' +
+      contar(a.productos.length, 'producto', 'productos') + (sapD.costos ? ' · ' + fmtPesos(costoApp(a)) : '') + '</span></summary><div class="dentro">' +
+      '<div class="sap-info">N° ' + esc(a.nro) + ' · ' + (has ? fmt1(has) + ' ha ' + (a.hasParcial ? 'aplicadas' : 'del lote') : 'sin has cargadas') +
+      (sapD.costos && has ? ' · ' + fmtPesos(costoApp(a) / has) + '/ha' : '') + '</div>' + prods + '</div></details>';
+  }).join('');
+  const tot = {};
+  apps.forEach(a => a.productos.forEach(p => {
+    const k = p.producto + '|' + p.unidad, t = tot[k] = tot[k] || { producto: p.producto, unidad: uSap(p.unidad), cant: 0, costo: 0, n: 0 };
+    t.cant += Number(p.cantidad) || 0; t.costo += Number(p.costo) || 0; t.n++;
+  }));
+  const resumenP = Object.values(tot).sort((a, b) => b.costo - a.costo || ordenNatural(a.producto, b.producto)).map(t =>
+    lineaProdSap(t.producto, hL ? fmt2(t.cant / hL) + ' ' + t.unidad + '/ha' : '', contar(t.n, 'vez', 'veces') + ' · ' + fmt1(t.cant) + ' ' + t.unidad + ' en total', sapD.costos ? fmtPesos(t.costo) : '')).join('');
+  $('sapLista').innerHTML = '<h2>Aplicaciones en ' + esc(lote) + '</h2>' + tarjetas +
+    '<details class="res-grupo"><summary>Total por producto <span>en la campaña</span></summary><div class="dentro">' + resumenP + '</div></details>';
+}
+
 function pintarSeccion() {
-  const n = ['mon', 'cont', 'ord', 'llu', 'res', 'reg'].find(k => !$('tab-' + k).hidden);
+  const n = ['mon', 'cont', 'ord', 'sap', 'llu', 'res', 'reg'].find(k => !$('tab-' + k).hidden);
   const ot = n === 'ord' || (n === 'res' && resVista !== 'mon');
   const mix = n === 'reg';
   document.body.classList.toggle('sec-ot', ot);
   document.body.classList.toggle('sec-mix', mix);
   document.body.classList.toggle('sec-ll', n === 'llu');
-  document.querySelector('meta[name=theme-color]').content = ot ? '#1A4F8B' : mix ? '#33383C' : n === 'llu' ? '#155E75' : '#1E5A38';
+  document.body.classList.toggle('sec-sap', n === 'sap');
+  document.querySelector('meta[name=theme-color]').content = ot ? '#1A4F8B' : mix ? '#33383C' : n === 'llu' ? '#155E75' : n === 'sap' ? '#7A4B12' : '#1E5A38';
 }
 function tab(n) {
-  ['mon', 'cont', 'ord', 'llu', 'res', 'reg'].forEach(k => { $('tab-' + k).hidden = k !== n; });
-  ['mon', 'cont', 'ord', 'llu', 'res'].forEach(k => $('t-' + k).classList.toggle('on', k === n || (k === 'res' && n === 'reg')));
+  ['mon', 'cont', 'ord', 'sap', 'llu', 'res', 'reg'].forEach(k => { $('tab-' + k).hidden = k !== n; });
+  ['mon', 'cont', 'ord', 'sap', 'llu', 'res'].forEach(k => $('t-' + k).classList.toggle('on', k === n || (k === 'res' && n === 'reg')));
   $('segRes').hidden = n !== 'res' && n !== 'reg';
   marcarSegRes(n === 'reg' ? 'reg' : resVista);
   pintarSeccion();
-  $('ctxwrap').hidden = n === 'reg' || n === 'res' || n === 'llu';
+  $('ctxwrap').hidden = n === 'reg' || n === 'res' || n === 'llu' || n === 'sap';
   $('loteWrap').hidden = n === 'ord';
   $('gpsCard').hidden = n === 'ord';
   if (n === 'ord') abrirOrden();
   if (n === 'reg') { pintarReg(); refrescarRegistros(); pintarCfg(); }
   if (n === 'llu') entrarLl();
+  if (n === 'sap') entrarSap();
   if (n === 'res') { pintarResumen(); refrescarResumen(); if (resVista !== 'mon') { pintarDetalle(); refrescarDetalle(); } }
   window.scrollTo(0, 0);
 }
@@ -2869,7 +3028,7 @@ async function cargarDatos() {
 function actualizarTodo(manual, forzar) {
   if (!manual && !forzar && Date.now() - ultimaActualizacion < 300000) return;
   ultimaActualizacion = Date.now();
-  cargarDatos(); refrescarRegistros(manual); cargarImagenes(); refrescarLluvias();
+  cargarDatos(); refrescarRegistros(manual); cargarImagenes(); refrescarLluvias(); refrescarSap();
   if (lee(LS.clave, '')) refrescarOrdenes();
 }
 async function init() {
@@ -2883,6 +3042,8 @@ async function init() {
     recientes = r || [];
     const gl = await dbGet('lluvias');
     if (gl) { lluvias = gl.lecturas || []; histLl = gl.historico || []; }
+    const gs = await dbGet('sap');
+    if (gs) { sapD = gs.d; sapFecha = gs.t; }
   } catch (e) {
     toast('No se pudo abrir el guardado del teléfono', true);
   }
