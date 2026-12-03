@@ -242,6 +242,14 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
 #sapTot b{font-size:22px;white-space:nowrap}
 .sap-info{margin-bottom:4px;color:var(--mute);font-size:15px}
 .sap-sub{margin-top:10px;padding:4px 0;font:700 17px var(--head);color:var(--field-d);border-bottom:2px solid var(--field)}
+/* SAP: estimados y órdenes para revisar */
+.sap-est{display:inline-block;margin-left:6px;padding:1px 8px;border:2px solid var(--warn);border-radius:999px;background:#FFF5DB;color:var(--ink);font:600 13px var(--body);vertical-align:middle}
+details.sap-rev{border-color:var(--warn);background:#FFFBEF}
+.sap-rev .res-lec{padding:8px 0}
+.sap-rev .mot{color:var(--alert);font-weight:600;font-size:16px}
+.sap-rev .lts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sap-rev .lts button{min-height:40px;padding:4px 12px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 17px var(--head)}
+.sap-rev .lts button.on{background:var(--sun)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -622,7 +630,7 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
       </div>
     </div>
     <button class="btn" style="width:100%" onclick="actualizarSolapaLl()">Actualizar</button>
-    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP + labores</p>
+    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP + revisar</p>
   </div>
 
   <!-- SAP: lo aplicado en cada lote según SAP -->
@@ -636,6 +644,7 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
     </section>
     <div id="sapTot" class="res-tot"></div>
     <div id="sapLista"></div>
+    <div id="sapRevisar"></div>
     <p class="cli-nota" id="sapNota"></p>
     <button class="btn" style="width:100%" onclick="refrescarSap(true)">Actualizar datos de SAP</button>
   </div>
@@ -649,7 +658,7 @@ body.sec-sap{--field:#7A4B12;--field-d:#5C380C;--tint:#F6EEDF;--tint2:#FBF7EF}
       <p class="cfgdato" id="cfgUsuario"></p>
       <p class="cfgdato" id="cfgOffline"></p>
       <button class="btn" id="btnInstalar" style="width:100%" hidden onclick="instalarApp()">Instalar app</button>
-      <p class="cfgdato">Versión 02/12 SAP + labores</p>
+      <p class="cfgdato">Versión 02/12 SAP + revisar</p>
       <button class="btn-link" onclick="abrirSetup()">Cambiar nombre o clave</button>
     </section>
   </div>
@@ -2928,6 +2937,7 @@ function pintarSap() {
     ['sapCampos', 'sapLote', 'sapTot'].forEach(id => { $(id).innerHTML = ''; });
     $('sapLista').innerHTML = '<p class="vacio">' + (navigator.onLine ? 'Todavía no hay datos de SAP. Tocá Actualizar datos de SAP.' : 'Sin datos guardados. Abrí SAP una vez con señal.') + '</p>';
     $('sapNota').textContent = '';
+    $('sapRevisar').innerHTML = '';
     return;
   }
   if (!campos.includes(sapSel.campo)) sapSel.campo = campos.find(c => mismoCampo(c, ctx.campo || '')) || campos[0];
@@ -2939,6 +2949,7 @@ function pintarSap() {
   const delCampo = apps.filter(a => a.campo === sapSel.campo);
   if (sapSel.lote) pintarSapLote(delCampo.filter(a => String(a.lote) === sapSel.lote));
   else pintarSapCampo(delCampo, lotes);
+  pintarSapRevisar();
   $('sapNota').textContent = 'Datos de SAP' + (sapD.actualizado ? ' al ' + sapD.actualizado : '') + ', campaña 2026-2027. Insumos y labores de contratistas, en dólares con el dólar oficial (venta) de la fecha de cada orden. Las has salen de la labor de esa orden; si no hay labor, de la hoja Lotes. Para corregirlas, columna Has aplicadas de la hoja SAP_Has.';
 }
 /** Has de un lote en la campaña: las más altas trabajadas por labor; si no hay, las de la hoja Lotes. */
@@ -3000,7 +3011,7 @@ function pintarSapLote(lista) {
       (sapD.costos && has ? ' · ' + fmtUsd(costoApp(a) / has) + '/ha' : sapD.costos ? ' · ' + fmtUsd(costoApp(a)) : '') + '</span></summary><div class="dentro">' +
       '<div class="sap-info">N° ' + esc(a.nro) + ' · ' + esc(textoHas(a)) +
       (sapD.costos ? ' · total ' + fmtUsd(costoApp(a)) : '') +
-      (sapD.costos && a.dolar ? ' · dólar $\u00a0' + fmt0(a.dolar) : '') + (sapD.costos && a.sinDolar ? ' · falta el dólar de esta fecha' : '') + '</div>' +
+      (sapD.costos && a.dolar ? ' · dólar $\u00a0' + fmt0(a.dolar) : '') + (a.estimado ? '<span class="sap-est">insumos estimados: falta consumo en SAP</span>' : '') + (sapD.costos && a.sinDolar ? ' · falta el dólar de esta fecha' : '') + '</div>' +
       (prods ? '<div class="sap-sub">Insumos' + (sapD.costos && has ? ' · ' + fmtUsd((a.costoInsumos || 0) / has) + '/ha' : '') + '</div>' + prods : '') +
       (labs ? '<div class="sap-sub">Labores' + (sapD.costos && has ? ' · ' + fmtUsd((a.costoLabor || 0) / has) + '/ha' : '') + '</div>' + labs : '') + '</div></details>';
   }).join('');
@@ -3023,6 +3034,19 @@ function pintarSapLote(lista) {
   $('sapLista').innerHTML = '<h2>Trabajos en ' + esc(lote) + '</h2>' + tarjetas +
     (resumenP ? '<details class="res-grupo"><summary>Total por producto <span>en la campaña</span></summary><div class="dentro">' + resumenP + '</div></details>' : '') +
     (resumenL ? '<details class="res-grupo"><summary>Total por labor <span>en la campaña</span></summary><div class="dentro">' + resumenL + '</div></details>' : '');
+}
+
+/** Órdenes para revisar en SAP: consumo pendiente (insumos estimados) o labor de aplicación sin insumos. */
+function pintarSapRevisar() {
+  const todas = (sapD.revisar || []).filter(r => r.campo.split(', ').some(c => c === sapSel.campo));
+  const lista = sapSel.lote ? todas.filter(r => r.lotes.includes(sapSel.lote)) : todas;
+  if (!lista.length) { $('sapRevisar').innerHTML = ''; return; }
+  $('sapRevisar').innerHTML = '<details class="res-grupo sap-rev"' + (sapSel.lote ? ' open' : '') + '><summary>Revisar en SAP <span>' +
+    contar(lista.length, 'orden', 'órdenes') + (sapSel.lote ? ' de ' + esc(sapSel.lote) : ' en ' + esc(sapSel.campo)) + '</span></summary><div class="dentro">' +
+    lista.map(r => '<div class="res-lec"><b>N° ' + esc(r.nro) + ' · ' + esc(fechaCorta(r.fecha)) + '</b>' +
+      '<div class="mot">' + esc(r.motivo) + '</div><div class="det">' + esc(r.cultivo) + ' · ' + contar(r.lotes.length, 'lote', 'lotes') + '</div>' +
+      '<div class="lts">' + r.lotes.map(l => '<button class="' + (l === sapSel.lote ? 'on' : '') + '" data-l="' + esc(l) + '" onclick="setSapLote(this.dataset.l);window.scrollTo(0,0)">' + esc(l) + '</button>').join('') + '</div></div>').join('') +
+    '<p class="cli-nota">Pasá estas órdenes a quien carga en SAP. Cuando registren el consumo y vuelvas a descargar, salen solas de esta lista.</p></div></details>';
 }
 
 function pintarSeccion() {
