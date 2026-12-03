@@ -630,7 +630,7 @@ details.sap-rev{border-color:var(--warn);background:#FFFBEF}
       </div>
     </div>
     <button class="btn" style="width:100%" onclick="actualizarSolapaLl()">Actualizar</button>
-    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 02/12 SAP + revisar</p>
+    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 03/12 SAP + ET horaria</p>
   </div>
 
   <!-- SAP: lo aplicado en cada lote según SAP -->
@@ -658,7 +658,7 @@ details.sap-rev{border-color:var(--warn);background:#FFFBEF}
       <p class="cfgdato" id="cfgUsuario"></p>
       <p class="cfgdato" id="cfgOffline"></p>
       <button class="btn" id="btnInstalar" style="width:100%" hidden onclick="instalarApp()">Instalar app</button>
-      <p class="cfgdato">Versión 02/12 SAP + revisar</p>
+      <p class="cfgdato">Versión 03/12 SAP + ET horaria</p>
       <button class="btn-link" onclick="abrirSetup()">Cambiar nombre o clave</button>
     </section>
   </div>
@@ -2809,7 +2809,7 @@ function trabajoEstacion() {
       }
       const prom = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
       postMessage({ dias: Object.keys(dias).sort().map(fe => { const d = dias[fe]; return { f: fe, tmax: Math.max(...d.t), tmin: Math.min(...d.t), tmed: prom(d.t), hum: prom(d.hu), v: prom(d.v), vmax: Math.max(...d.v), rad: prom(d.r), ll: d.ll,
-        et: d.dec && d.nEt / d.n > 0.9 && d.et <= 15 ? d.et : null, inc: d.n / (d.cuarto ? 96 : 48) < 0.7 }; }) });
+        et: d.dec && d.nEt / (d.n / (d.cuarto ? 4 : 2)) > 0.9 && d.et <= 15 ? d.et : null, inc: d.n / (d.cuarto ? 96 : 48) < 0.7 }; }) });
     } catch (err) { postMessage({ error: err.message }); }
   };`;
   return new Worker(URL.createObjectURL(new Blob([cuerpo], { type: 'text/javascript' })));
