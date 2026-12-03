@@ -215,6 +215,8 @@ input[type=date],input[type=time]{min-width:0}
 .cli-tabla th:first-child,.cli-tabla td:first-child{position:sticky;left:0;background:#fff;text-align:left;font-weight:600}
 .cli-est,.cli-tabla tr.cli-est td,.cli-tabla td.cli-est{background:#FFF3D6!important}
 .res-tot .cli-est{border-color:var(--warn)}
+.res-tot .cmp{display:block;margin-top:2px;font-size:13.5px;color:var(--mute)}
+.cli-tabla tr.sel td,.cli-tabla tr.sel td:first-child{font-weight:700;background:var(--tint2)}
 .cli-check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)}
 .cli-check input{width:24px;min-height:24px;height:24px}
 .cli-nota{margin:8px 2px;color:var(--mute);font-size:15px}
@@ -630,7 +632,7 @@ details.sap-rev{border-color:var(--warn);background:#FFFBEF}
       </div>
     </div>
     <button class="btn" style="width:100%" onclick="actualizarSolapaLl()">Actualizar</button>
-    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 03/12 SAP + ET horaria</p>
+    <p class="cfgdato" style="text-align:center;margin-top:10px">Versión 03/12 clima por campaña</p>
   </div>
 
   <!-- SAP: lo aplicado en cada lote según SAP -->
@@ -658,7 +660,7 @@ details.sap-rev{border-color:var(--warn);background:#FFFBEF}
       <p class="cfgdato" id="cfgUsuario"></p>
       <p class="cfgdato" id="cfgOffline"></p>
       <button class="btn" id="btnInstalar" style="width:100%" hidden onclick="instalarApp()">Instalar app</button>
-      <p class="cfgdato">Versión 03/12 SAP + ET horaria</p>
+      <p class="cfgdato">Versión 03/12 clima por campaña</p>
       <button class="btn-link" onclick="abrirSetup()">Cambiar nombre o clave</button>
     </section>
   </div>
@@ -2704,7 +2706,7 @@ function pintarClima() {
   $('cliCamp').innerHTML = camps.map(c => '<option>' + c + '</option>').join(''); $('cliCamp').value = cli.camp;
   $('cliTb').value = cli.tb;
   document.querySelectorAll('#cliVista button').forEach(b => b.classList.toggle('on', b.dataset.v === cli.vista));
-  $('cliCampWrap').hidden = cli.vista === 'camp';
+  $('cliCampWrap').hidden = false;
   $('cliConEst').checked = cli.conEst;
   const filas = baseCli().filter(r => campaniaDe(r.f) === cli.camp);
   const meses = periodos(cli.camp, 'mes').filter(p => filas.some(r => r.f.slice(0, 7) === p.ini.slice(0, 7)));
@@ -2716,18 +2718,44 @@ function pintarClima() {
     $('cliTot').innerHTML = '<div><b>' + n1(s.tmax) + ' °C</b>Máxima absoluta</div><div><b>' + n1(s.tmin) + ' °C</b>Mínima absoluta</div><div><b>' + s.hel + '</b>Días con helada (bajo 0 °C)</div><div><b>' + etTxt(s) + ' mm</b>ET acumulada</div><div><b>' + n1(s.mjDia) + '</b>MJ/m² por día, promedio</div><div><b>' + mjTxt(s, cal || s.dias) + '</b>MJ/m² acumulados</div>' + (s.estDias ? '<div class="cli-est"><b>' + s.estDias + '</b>Días estimados incluidos</div>' : '');
   };
   if (cli.vista === 'camp') {
+    // La campaña elegida contra el promedio de las campañas completas, en las mismas fechas si está incompleta
+    const hoyC = campaniaDe(hoyTxt()), sel = cli.camp;
+    const diaCamp = f => Math.round((Date.parse(f) - Date.parse(inicioCamp(campaniaDe(f)) + '-06-01')) / 864e5);
+    const porC = agruparPor(baseCli(), r => campaniaDe(r.f));
+    const parcial = c => c === hoyC || (porC[c] || []).length < 330;
+    const xs = porC[sel] || [];
+    const corto = c => c.slice(2, 4) + '-' + c.slice(5) + (parcial(c) ? '*' : '');
     const lista = camps.slice().reverse().map(c => {
-      const x = baseCli().filter(r => campaniaDe(r.f) === c), fl = lluvias.filter(r => r.campania === c && r.campo === camposLl()[0]);
+      const x = porC[c] || [], fl = lluvias.filter(r => r.campania === c && r.campo === camposLl()[0]);
       return Object.assign({ c, pluv: fl.length ? Object.values(diario(fl)).reduce((a, b) => a + b, 0) : null }, resumenCli(x));
     });
-    const b0 = baseCli();
-    tot(b0, undefined, 'Todo el período: ' + fechaDM(b0[0].f) + '/' + b0[0].f.slice(2, 4) + ' al ' + fechaDM(b0[b0.length - 1].f) + '/' + b0[b0.length - 1].f.slice(2, 4));
-    const corto = c => c.slice(2, 4) + '-' + c.slice(5);
-    grafBarras('cliG1', 'Heladas por campaña', lista.map(s => ({ et: corto(s.c), v: s.hel })), 'días');
-    grafBarras('cliG2', 'Evapotranspiración por campaña', lista.map(s => ({ et: corto(s.c), v: s.et })), 'mm');
-    grafBarras('cliG3', 'Radiación acumulada por campaña (MJ/m²)', lista.map(s => ({ et: corto(s.c), v: s.mj })), 'MJ/m²');
+    if (!xs.length) {
+      $('cliTotTit').textContent = 'Sin datos de la campaña ' + sel;
+      $('cliTot').innerHTML = '';
+    } else {
+      const recorte = parcial(sel), d0 = diaCamp(xs[0].f), d1 = diaCamp(xs[xs.length - 1].f);
+      const otras = camps.filter(c => c !== sel && !parcial(c)).sort();
+      const enVentana = c => porC[c].filter(r => { const d = diaCamp(r.f); return d >= d0 && d <= d1; });
+      const s = resumenCli(xs), ref = otras.map(c => resumenCli(recorte ? enVentana(c) : porC[c]));
+      const prom = k => { const v = ref.map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+      const cmp = (k, f, u) => prom(k) == null ? '' : '<span class="cmp">promedio ' + f(prom(k)) + (u || '') + '</span>';
+      $('cliTotTit').textContent = 'Campaña ' + sel + (recorte ? ' (' + fechaDM(xs[0].f) + ' al ' + fechaDM(xs[xs.length - 1].f) + ')' : '') +
+        (otras.length ? ' contra el promedio de ' + otras.join(', ') + (recorte ? ' en las mismas fechas' : '') : '');
+      $('cliTot').innerHTML = '<div><b>' + n1(s.tmax) + ' °C</b>Máxima absoluta' + cmp('tmax', n1, ' °C') + '</div>' +
+        '<div><b>' + n1(s.tmin) + ' °C</b>Mínima absoluta' + cmp('tmin', n1, ' °C') + '</div>' +
+        '<div><b>' + s.hel + '</b>Días con helada (bajo 0 °C)' + cmp('hel', fmt1) + '</div>' +
+        '<div><b>' + etTxt(s) + ' mm</b>ET acumulada' + cmp('et', fmt0, ' mm') + '</div>' +
+        '<div><b>' + n1(s.mjDia) + '</b>MJ/m² por día' + cmp('mjDia', n1) + '</div>' +
+        '<div><b>' + (s.mj == null ? '-' : fmt0(s.mj)) + '</b>MJ/m² acumulados' + cmp('mj', fmt0) + '</div>' +
+        (s.estDias ? '<div class="cli-est"><b>' + s.estDias + '</b>Días estimados incluidos</div>' : '');
+    }
+    const parciales = camps.filter(parcial).sort().map(c => c === hoyC ? c + ' en curso' : c + ' desde el ' + fechaDM(porC[c][0].f) + '/' + porC[c][0].f.slice(2, 4));
+    const nota = parciales.length ? '<p class="cli-nota">* Campaña incompleta (' + parciales.join('; ') + '): no entra en el promedio. En oscuro, la campaña elegida.</p>' : '';
+    grafBarras('cliG1', 'Heladas por campaña', lista.map(x => ({ et: corto(x.c), v: x.hel, tenue: x.c !== sel })), 'días');
+    grafBarras('cliG2', 'Evapotranspiración por campaña', lista.map(x => ({ et: corto(x.c), v: x.et, tenue: x.c !== sel })), 'mm');
+    grafBarras('cliG3', 'Radiación acumulada por campaña (MJ/m²)', lista.map(x => ({ et: corto(x.c), v: x.mj, tenue: x.c !== sel })), 'MJ/m²', nota);
     $('cliTab').innerHTML = '<h2>Resumen por campaña</h2>' + tablaCli(['Campaña', 'Días', 'Est.', 'Máx', 'Mín', 'Media', 'Hel.', 'Hum %', 'Viento', 'Rad W/m²', 'MJ/m²/d', 'MJ acum.', 'ET', 'Lluvia est.', 'Pluviómetros'],
-      lista.map(s => '<tr><td>' + s.c + '</td><td>' + s.dias + '</td><td' + (s.estDias ? ' class="cli-est"' : '') + '>' + s.estDias + '</td><td>' + n1(s.tmax) + '</td><td>' + n1(s.tmin) + '</td><td>' + n1(s.tmed) + '</td><td>' + s.hel + '</td><td>' + n1(s.hum) + '</td><td>' + n1(s.viento) + '</td><td>' + n1(s.rad) + '</td><td>' + n1(s.mjDia) + '</td><td>' + mjTxt(s, 365) + '</td><td>' + etTxt(s) + '</td><td>' + n1(s.ll) + '</td><td>' + n1(s.pluv) + '</td></tr>'));
+      lista.map(s => '<tr' + (s.c === sel ? ' class="sel"' : '') + '><td>' + s.c + (parcial(s.c) ? ' *' : '') + '</td><td>' + s.dias + '</td><td' + (s.estDias ? ' class="cli-est"' : '') + '>' + s.estDias + '</td><td>' + n1(s.tmax) + '</td><td>' + n1(s.tmin) + '</td><td>' + n1(s.tmed) + '</td><td>' + s.hel + '</td><td>' + n1(s.hum) + '</td><td>' + n1(s.viento) + '</td><td>' + n1(s.rad) + '</td><td>' + n1(s.mjDia) + '</td><td>' + mjTxt(s, 365) + '</td><td>' + etTxt(s) + '</td><td>' + n1(s.ll) + '</td><td>' + n1(s.pluv) + '</td></tr>')) + nota;
   } else if (cli.vista === 'mes') {
     const lista = meses.map(p => Object.assign({ et_: p.et, cal: diasMes(p.ini) }, resumenCli(filas.filter(r => r.f.slice(0, 7) === p.ini.slice(0, 7)))));
     tot(filas, meses.reduce((a, p) => a + diasMes(p.ini), 0), 'Toda la campaña ' + cli.camp);
